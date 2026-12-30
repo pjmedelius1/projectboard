@@ -1,0 +1,1248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Board">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<title>Project Board</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --bg:#000; --panel:#161B22; --panel2:#1F2630; --line:#30363D; --text:#E6EDF3; --muted:#8B949E;
+  --accent:#2D6CDF; --ok:#3FB950; --warn:#E3A008; --bad:#FF6B6B; --today:#5AA9FF;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:17px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;touch-action:manipulation}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,textarea,select{font:inherit;font-size:17px;color:var(--text);background:#0D1117;border:1px solid var(--line);
+  border-radius:10px;padding:10px 12px;width:100%}
+textarea{resize:none;min-height:84px}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);border-color:transparent}
+
+/* ---------- top bar */
+#top{padding:calc(var(--safe-t) + 6px) calc(var(--safe-r) + 12px) 6px calc(var(--safe-l) + 14px);
+  display:flex;align-items:center;gap:10px;background:var(--bg);border-bottom:1px solid #111}
+#top h1{font-size:20px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+#status{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+#status i{width:9px;height:9px;border-radius:50%;background:var(--muted);display:inline-block}
+#status.ok i{background:var(--ok)} #status.busy i{background:var(--today);animation:pulse 1s infinite alternate}
+#status.warn{color:var(--warn)} #status.warn i{background:var(--warn)}
+#status.signin{color:#fff;background:var(--accent);padding:6px 12px;border-radius:16px;font-weight:600}
+#status.signin i{display:none}
+@keyframes pulse{to{opacity:.3}}
+#menuBtn{width:38px;height:38px;border-radius:19px;font-size:22px;line-height:38px;text-align:center;color:var(--muted)}
+#menuBtn:active{background:var(--panel)}
+
+/* ---------- tab chips */
+#tabs{display:flex;gap:8px;overflow-x:auto;padding:8px calc(var(--safe-r) + 12px) 8px calc(var(--safe-l) + 12px);
+  scrollbar-width:none;flex:none}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:none;padding:8px 15px;border-radius:18px;background:var(--panel);color:var(--muted);font-size:16px;
+  font-weight:600;white-space:nowrap;border:1px solid var(--line)}
+#tabs button.on{background:var(--text);color:#000;border-color:var(--text)}
+#tabs:empty{display:none}
+
+/* ---------- main area */
+#main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:6px calc(var(--safe-r) + 10px) 24px calc(var(--safe-l) + 10px)}
+.card{background:var(--panel);border-radius:14px;margin:0 0 12px;overflow:hidden}
+.chead{display:flex;align-items:center;gap:8px;padding:11px 14px;font-weight:700;font-size:19px;width:100%;text-align:left}
+.chead span{flex:1;min-width:0;overflow-wrap:anywhere}
+.chead small{font-weight:600;font-size:14px;opacity:.85;white-space:nowrap}
+.chead .more{flex:none;font-size:20px;opacity:.8;padding-left:6px}
+.tasks{list-style:none;margin:0;padding:4px 0}
+.task{display:flex;align-items:flex-start;gap:4px;min-height:44px}
+.chk{flex:none;width:46px;height:44px;display:flex;align-items:center;justify-content:center}
+.chk svg{width:24px;height:24px}
+.txt{flex:1;min-width:0;padding:10px 12px 10px 0;text-align:left;overflow-wrap:anywhere;font-size:18px}
+.txt.done{text-decoration:line-through;text-decoration-thickness:2px;opacity:.85}
+.txt small{display:block;font-size:13px;color:var(--bad);font-style:italic;margin-top:2px}
+.addrow{display:block;width:100%;text-align:left;padding:10px 14px 12px 50px;color:var(--muted);font-size:16px}
+.addrow:active,.txt:active,.chead:active,.row:active{opacity:.6}
+.empty{color:var(--muted);text-align:center;padding:36px 20px;font-size:17px}
+.pagehead{display:flex;align-items:baseline;gap:10px;margin:6px 4px 12px}
+.pagehead h2{margin:0;font-size:24px}
+.pagehead div{color:var(--muted);font-size:14px}
+.ghead{color:var(--muted);font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:16px 6px 6px}
+.newblock{display:block;width:100%;border:2px dashed var(--line);border-radius:14px;padding:14px;color:var(--muted);font-size:17px;margin-bottom:12px}
+.bigbtn{display:block;width:100%;background:var(--accent);color:#fff;border-radius:12px;padding:14px;font-size:18px;font-weight:600;text-align:center}
+.bigbtn.alt{background:var(--panel2);color:var(--text)}
+.bigbtn.danger{background:#3A1518;color:var(--bad)}
+.bigbtn:disabled{opacity:.4}
+.row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-top:1px solid #222a33;width:100%;text-align:left}
+.row:first-child{border-top:0}
+.row .rmain{flex:1;min-width:0}
+.row .rt{font-size:18px;overflow-wrap:anywhere}
+.row .rs{font-size:13px;color:var(--muted);margin-top:2px}
+.row .due{font-size:13px;color:var(--muted);text-align:right;flex:none;max-width:42%}
+.due.over{color:var(--bad);font-weight:600} .due.tod{color:var(--today);font-weight:600}
+.center{max-width:440px;margin:40px auto;text-align:center;padding:0 12px}
+.center h2{font-size:24px;margin:10px 0}
+.center p{color:var(--muted);line-height:1.5}
+.center .bigbtn{margin-top:18px}
+.err{background:#2A1215;color:#FFB4B4;border-radius:10px;padding:12px;text-align:left;font-size:14px;margin-top:14px;overflow-wrap:anywhere}
+.logo{width:72px;height:72px;border-radius:16px}
+
+/* ---------- bottom navigation */
+#nav{display:flex;border-top:1px solid #1d232b;background:#0A0D11;
+  padding:4px calc(var(--safe-r) + 4px) calc(var(--safe-b) + 2px) calc(var(--safe-l) + 4px);flex:none}
+#nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 0 4px;color:var(--muted);
+  font-size:11px;font-weight:600;position:relative}
+#nav button svg{width:26px;height:26px}
+#nav button.on{color:var(--text)}
+#nav .badge{position:absolute;top:2px;left:calc(50% + 8px);background:var(--bad);color:#fff;border-radius:9px;
+  font-size:11px;min-width:18px;height:18px;line-height:18px;padding:0 5px}
+#nav .badge.blue{background:var(--accent)}
+#nav.hidden,#tabs.hidden{display:none}
+
+/* ---------- toast */
+#toast{position:fixed;left:12px;right:12px;bottom:calc(var(--safe-b) + 74px);display:none;justify-content:center;z-index:40;pointer-events:none}
+#toast div{background:#2B323C;color:#fff;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:14px;
+  box-shadow:0 6px 24px #000a;max-width:520px;pointer-events:auto;font-size:15px}
+#toast button{color:#7CB8FF;font-weight:700;font-size:16px;white-space:nowrap}
+
+/* ---------- sheets */
+#shade{position:fixed;inset:0;background:#000b;z-index:50;display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;background:#11161D;border-radius:18px 18px 0 0;
+  max-height:88%;overflow-y:auto;padding:8px calc(var(--safe-r) + 16px) calc(var(--safe-b) + 18px) calc(var(--safe-l) + 16px);
+  display:none;box-shadow:0 -8px 30px #000}
+#sheet .grab{width:40px;height:5px;background:#3a424d;border-radius:3px;margin:2px auto 10px}
+#sheet h3{margin:4px 0 12px;font-size:19px;overflow-wrap:anywhere}
+#sheet label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px;font-weight:600}
+#sheet .bigbtn{margin-top:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:8px 13px;border-radius:16px;border:2px solid transparent;background:var(--panel2);font-weight:600;font-size:15px}
+.chips button.on{border-color:currentColor;background:#000}
+.swatches{display:flex;flex-wrap:wrap;gap:10px}
+.swatches button{width:38px;height:38px;border-radius:19px;border:3px solid transparent}
+.swatches button.on{border-color:#fff}
+.btnrow{display:flex;gap:8px;margin-top:10px}
+.btnrow .bigbtn{margin-top:0;font-size:16px;padding:12px 6px}
+.days{display:flex;gap:6px}
+.days button{flex:1;padding:10px 0;border-radius:10px;background:var(--panel2);font-weight:700}
+.days button.on{background:var(--accent);color:#fff}
+.inline{display:flex;gap:8px}
+.check{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:16px}
+.check input{width:24px;height:24px;flex:none}
+.preview{color:var(--muted);font-size:14px;margin-top:10px}
+.list{background:var(--panel);border-radius:12px;overflow:hidden;margin-top:6px}
+.list .row{font-size:17px}
+.list .row:disabled{opacity:.4}
+.list .sub{color:var(--muted);font-size:13px}
+.info{color:var(--muted);font-size:14px;line-height:1.5;margin-top:14px;overflow-wrap:anywhere}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<div id="top"><h1 id="title">Project Board</h1><button id="status"></button><button id="menuBtn" aria-label="Menu">&#x22EF;</button></div>
+<div id="tabs"></div>
+<div id="main"></div>
+<div id="nav"></div>
+<div id="toast"></div>
+<div id="shade"></div>
+<div id="sheet"></div>
+
+<script>
+"use strict";
+const APP_VERSION = "1.0";
+const CFG = Object.assign({ clientId: "", fileName: "ProjectBoard.json" }, window.PB_CONFIG || {});
+const AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0";
+const GRAPH = "https://graph.microsoft.com/v1.0";
+const SCOPES = "openid profile offline_access User.Read Files.ReadWrite";
+const MAX_TASKS = 10, MAX_SLOTS = 16;
+const HEADER_PALETTE = ["#2D6CDF","#1E9E6A","#B8432F","#7A4FD0","#C77C0E","#0E8A9E","#B0306E","#4F6B2C",
+  "#3A57A8","#8C5A2B","#2F7F8C","#9A3B3B","#5B4FA8","#2E7D32","#A0522D","#455A64"];
+
+// ======================================================================= small helpers
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const blank = t => !t || !t.Text || !String(t.Text).trim();
+const trim = s => String(s == null ? "" : s).trim();
+const same = (a, b) => trim(a).toLowerCase() === trim(b).toLowerCase();
+const cmpText = (a, b) => trim(a).localeCompare(trim(b), undefined, { sensitivity: "accent" });
+const store = {
+  get(k, def) { try { const v = localStorage.getItem("pb." + k); return v == null ? def : JSON.parse(v); } catch (e) { return def; } },
+  set(k, v) { try { if (v == null) localStorage.removeItem("pb." + k); else localStorage.setItem("pb." + k, JSON.stringify(v)); } catch (e) {} }
+};
+function textOn(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(trim(hex));
+  if (!m) return "#fff";
+  const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? "#000" : "#fff";
+}
+function validColor(c, fb) { return /^#[0-9a-f]{6}$/i.test(trim(c)) ? trim(c) : fb; }
+
+// ======================================================================= dates and recurring tasks
+// (same rules as Recurring.cs in ProjectBoard.exe)
+const pad = n => (n < 10 ? "0" : "") + n;
+const dkey = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+function fromKey(s) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+function todayDate() { const n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const REPEATS = [["daily", "Every day"], ["weekdays", "Every weekday (Mon - Fri)"], ["weekends", "Every weekend day (Sat, Sun)"],
+  ["weekly", "Weekly, on chosen days"], ["monthly_day", "Monthly, on a day of the month"], ["monthly_nth", "Monthly, on a weekday (e.g. 2nd Tuesday)"]];
+const Rec = {
+  start(t) { return fromKey(t.Start) || todayDate(); },
+  matches(t, d) {
+    const dow = d.getDay();
+    switch (t.Repeat) {
+      case "daily": return true;
+      case "weekdays": return dow >= 1 && dow <= 5;
+      case "weekends": return dow === 0 || dow === 6;
+      case "weekly": return (t.Days || []).indexOf(dow) >= 0;
+      case "monthly_day": {
+        const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+        const want = t.DayOfMonth >= 32 ? last : Math.min(t.DayOfMonth, last);
+        return d.getDate() === want;
+      }
+      case "monthly_nth":
+        if (dow !== t.NthWeekday) return false;
+        if (t.Nth >= 5) return addDays(d, 7).getMonth() !== d.getMonth();
+        return Math.floor((d.getDate() - 1) / 7) + 1 === t.Nth;
+    }
+    return false;
+  },
+  occursOn(t, d) { return d >= Rec.start(t) && Rec.matches(t, d); },
+  last(t, day) {
+    const start = Rec.start(t), stop = addDays(day, -400);
+    for (let d = day; d >= start && d > stop; d = addDays(d, -1)) if (Rec.matches(t, d)) return d;
+    return null;
+  },
+  next(t, day) {
+    const stop = addDays(day, 400);
+    for (let d = addDays(day, 1); d < stop; d = addDays(d, 1)) if (Rec.occursOn(t, d)) return d;
+    return null;
+  },
+  doneToday(t, today) { return t.LastDone === dkey(today); },
+  showToday(t, today) {          // -> null (not today) or { overdue: Date|null }
+    if (Rec.doneToday(t, today) || Rec.occursOn(t, today)) return { overdue: null };
+    if (!t.CarryOver) return null;
+    const last = Rec.last(t, addDays(today, -1));
+    if (!last) return null;
+    const done = fromKey(t.LastDone);
+    if (done && done >= last) return null;
+    return { overdue: last };
+  },
+  due(t, today) {                // -> { date, overdue }
+    const done = Rec.doneToday(t, today);
+    const st = done ? null : Rec.showToday(t, today);
+    if (st) return st.overdue ? { date: st.overdue, overdue: true } : { date: today, overdue: false };
+    return { date: Rec.next(t, today), overdue: false };
+  },
+  compare(a, b, today) {
+    const da = Rec.due(a, today).date, db = Rec.due(b, today).date;
+    const x = da ? da.getTime() : 8.64e15, y = db ? db.getTime() : 8.64e15;
+    return x !== y ? x - y : cmpText(a.Text, b.Text);
+  },
+  shortDate(d, today) {
+    if (d.getTime() === today.getTime()) return "today";
+    if (d.getTime() === addDays(today, 1).getTime()) return "tomorrow";
+    if (d.getTime() === addDays(today, -1).getTime()) return "yesterday";
+    return SHORT_DAYS[d.getDay()] + " " + MONTHS[d.getMonth()] + " " + d.getDate();
+  },
+  dueText(t, today) {
+    const r = Rec.due(t, today);
+    if (!r.date) return { text: "no upcoming date", cls: "" };
+    if (r.overdue) return { text: "overdue (" + Rec.shortDate(r.date, today) + ")", cls: "over" };
+    if (r.date.getTime() === today.getTime()) return { text: "due today", cls: "tod" };
+    let when = Rec.shortDate(r.date, today);
+    if (when !== "tomorrow") when = "next " + when;
+    return { text: Rec.doneToday(t, today) ? "done today, " + when : when, cls: "" };
+  },
+  ordinal(n) { const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] || "th"); return n + s; },
+  describe(t) {
+    switch (t.Repeat) {
+      case "daily": return "Every day";
+      case "weekdays": return "Every weekday";
+      case "weekends": return "Every weekend day";
+      case "weekly": {
+        const ds = (t.Days || []).filter(d => d >= 0 && d <= 6).sort();
+        if (!ds.length) return "Weekly (no day chosen)";
+        return "Every " + ds.map(d => ds.length === 1 ? DAY_NAMES[d] : SHORT_DAYS[d]).join(", ");
+      }
+      case "monthly_day": return t.DayOfMonth >= 32 ? "Monthly on the last day" : "Monthly on the " + Rec.ordinal(t.DayOfMonth);
+      case "monthly_nth": return "Monthly on the " + (t.Nth >= 5 ? "last" : Rec.ordinal(t.Nth)) + " " + DAY_NAMES[Math.max(0, Math.min(6, t.NthWeekday))];
+    }
+    return "";
+  }
+};
+
+// ======================================================================= the board file (same layout as ProjectBoard.exe)
+const B = {
+  levels: d => d.Levels || [],
+  level(d, id) { const ls = B.levels(d); return ls.find(l => l.Id === id) || ls[0] || { Id: 0, Name: "Normal", Color: "#FFFFFF" }; },
+  levelIndex(d, id) { const i = B.levels(d).findIndex(l => l.Id === id); return i < 0 ? 0 : i; },
+  defaultLevel(d) { const l = B.levels(d).find(x => same(x.Name, "Normal")); return l ? l.Id : (B.levels(d)[0] || { Id: 0 }).Id; },
+  isDone(d, t) { return !!B.level(d, t.Level).Completed; },
+  firstDoneLevel(d) { return B.levels(d).find(l => l.Completed); },
+  highIds(d) {
+    const ls = B.levels(d), disp = d.Display || {};
+    let thr = disp.PriorityThreshold;
+    if (!ls.some(l => l.Id === thr)) { const h = ls.find(l => same(l.Name, "High")); thr = h ? h.Id : (ls[Math.min(1, ls.length - 1)] || {}).Id; }
+    const lim = B.levelIndex(d, thr), ids = new Set();
+    for (let i = 0; i <= lim && i < ls.length; i++) if (!ls[i].Completed) ids.add(ls[i].Id);
+    return ids;
+  },
+  board: (d, id) => (d.Boards || []).find(b => b.Id === id),
+  boardIndex: (d, id) => (d.Boards || []).findIndex(b => b.Id === id),
+  visible: b => Math.max(1, (b.Rows || 2) * (b.Columns || 3)),
+  emptyP: p => !trim(p.Title) && (p.Tasks || []).every(blank),
+  newTask: d => ({ Text: "", Level: B.defaultLevel(d) }),
+  newProject(d, colorIndex) {
+    const p = { Title: "", HeaderColor: HEADER_PALETTE[colorIndex % HEADER_PALETTE.length], Tasks: [] };
+    for (let i = 0; i < MAX_TASKS; i++) p.Tasks.push(B.newTask(d));
+    return p;
+  },
+  firstBlank: p => p.Tasks.findIndex(blank),
+  normalize(d) {
+    if (!d || typeof d !== "object") throw new Error("The file is not a Project Board file.");
+    if (!Array.isArray(d.Boards) || d.Boards.length === 0) {
+      if (Array.isArray(d.Projects)) throw new Error("This board file was saved by an older ProjectBoard.exe. Open it once with version 3.0 or later on your PC, then try again.");
+      throw new Error("The file is not a Project Board file.");
+    }
+    if (!Array.isArray(d.Levels) || !d.Levels.length) d.Levels = [
+      { Id: 1, Name: "Critical", Color: "#FF4D4D" }, { Id: 2, Name: "High", Color: "#FFA23A" }, { Id: 3, Name: "Medium", Color: "#FFE14D" },
+      { Id: 4, Name: "Normal", Color: "#F2F2F2" }, { Id: 5, Name: "Low", Color: "#8FB3E0" }, { Id: 6, Name: "Waiting", Color: "#C49BFF" },
+      { Id: 7, Name: "Done", Color: "#58D16A", Strikeout: true, Completed: true }];
+    if (!d.Display) d.Display = {};
+    if (!Array.isArray(d.Recurring)) d.Recurring = [];
+    d.Boards.forEach((b, bi) => {
+      if (!Array.isArray(b.Projects)) b.Projects = [];
+      while (b.Projects.length < MAX_SLOTS) b.Projects.push(B.newProject(d, b.Projects.length + bi * 5));
+      b.Projects.forEach(p => {
+        if (p.Title == null) p.Title = "";
+        if (!Array.isArray(p.Tasks)) p.Tasks = [];
+        p.Tasks.forEach(t => { if (t.Text == null) t.Text = ""; });
+        while (p.Tasks.length < MAX_TASKS) p.Tasks.push(B.newTask(d));
+      });
+    });
+    d.Recurring.forEach(r => { if (r.Text == null) r.Text = ""; if (r.Group == null) r.Group = ""; if (!Array.isArray(r.Days)) r.Days = []; });
+    return d;
+  },
+  setDone(d, t, done) {             // check off / put back, like ToggleCompleted in the PC program
+    if (B.isDone(d, t) === done) return true;
+    if (!done) {
+      const back = t.PrevLevel;
+      const ok = B.levels(d).some(l => l.Id === back && !l.Completed);
+      t.Level = ok ? back : B.defaultLevel(d);
+      delete t.PrevLevel;
+      return true;
+    }
+    const lvl = B.firstDoneLevel(d);
+    if (!lvl) return false;
+    t.PrevLevel = t.Level; t.Level = lvl.Id;
+    return true;
+  },
+  setLevel(d, t, id) {
+    if (t.Level === id) return;
+    const now = B.isDone(d, t), will = !!B.level(d, id).Completed;
+    if (will && !now) t.PrevLevel = t.Level;
+    if (!will) delete t.PrevLevel;
+    t.Level = id;
+  },
+  recNewId(d) { return d.Recurring.reduce((m, r) => Math.max(m, (r.Id || 0) + 1), 1); },
+  countDone(d) { let n = 0; d.Boards.forEach(b => b.Projects.forEach(p => p.Tasks.forEach(t => { if (!blank(t) && B.isDone(d, t)) n++; }))); return n; }
+};
+
+// ---- changes are recorded as small "operations" so they can be re-applied on top of a newer
+// ---- copy of the file if a PC saved in the meantime (nothing typed on the phone is lost).
+function blockRef(b, s) { return { b: b.Id, bn: b.Name, s: s, t: trim(b.Projects[s].Title) }; }
+function findBlock(d, r) {
+  if (!r) return null;
+  const b = B.board(d, r.b) || (d.Boards || []).find(x => same(x.Name, r.bn));
+  if (b && b.Projects[r.s] && trim(b.Projects[r.s].Title) === r.t) return { b, s: r.s, p: b.Projects[r.s] };
+  if (!r.t) return null;
+  const order = b ? [b].concat(d.Boards.filter(x => x !== b)) : d.Boards;
+  for (const bb of order) { const i = bb.Projects.findIndex(p => trim(p.Title) === r.t); if (i >= 0) return { b: bb, s: i, p: bb.Projects[i] }; }
+  return null;
+}
+function findTask(d, o) {
+  const k = findBlock(d, o.blk); if (!k) return null;
+  const want = trim(o.text);
+  let i = o.i;
+  if (!(k.p.Tasks[i] && trim(k.p.Tasks[i].Text) === want)) i = want ? k.p.Tasks.findIndex(t => trim(t.Text) === want) : -1;
+  if (i < 0) return null;
+  return Object.assign(k, { i, t: k.p.Tasks[i] });
+}
+function removeTask(d, p, i) { const t = p.Tasks.splice(i, 1)[0]; p.Tasks.push(B.newTask(d)); return t; }
+function emptySlot(b, upTo) { for (let i = 0; i < upTo; i++) if (B.emptyP(b.Projects[i])) return i; return -1; }
+
+const OPS = {
+  toggle(d, o) { const k = findTask(d, o); return !!k && B.setDone(d, k.t, o.done); },
+  edit(d, o) {
+    const k = findTask(d, o); if (!k) return false;
+    k.t.Text = o.newText; if (o.level != null) B.setLevel(d, k.t, o.level);
+    return true;
+  },
+  add(d, o) {
+    const k = findBlock(d, o.blk); if (!k) return false;
+    let added = 0;
+    for (const line of o.lines) {
+      if (k.p.Tasks.some(t => trim(t.Text) === trim(line))) { added++; continue; }   // already there (e.g. saved before a dropped connection)
+      const i = B.firstBlank(k.p); if (i < 0) break;
+      k.p.Tasks[i] = { Text: line, Level: o.level }; added++;
+    }
+    return added > 0;
+  },
+  insert(d, o) {          // undo of a delete: put the line back where it was
+    const k = findBlock(d, o.blk); if (!k) return false;
+    let j = -1; for (let i = k.p.Tasks.length - 1; i >= 0; i--) if (blank(k.p.Tasks[i])) { j = i; break; }
+    if (j < 0) return false;
+    k.p.Tasks.splice(j, 1);
+    k.p.Tasks.splice(Math.min(o.i, k.p.Tasks.length), 0, JSON.parse(JSON.stringify(o.task)));
+    return true;
+  },
+  del(d, o) { const k = findTask(d, o); if (!k) return false; removeTask(d, k.p, k.i); return true; },
+  reorder(d, o) {
+    const k = findTask(d, o); if (!k) return false;
+    let j = k.i + o.dir;
+    while (j >= 0 && j < k.p.Tasks.length && blank(k.p.Tasks[j])) j += o.dir;
+    if (j < 0 || j >= k.p.Tasks.length) return false;
+    const tmp = k.p.Tasks[j]; k.p.Tasks[j] = k.t; k.p.Tasks[k.i] = tmp;
+    return true;
+  },
+  move(d, o) {
+    const k = findTask(d, o); if (!k) return false;
+    const to = findBlock(d, o.to); if (!to || to.p === k.p) return false;
+    const j = B.firstBlank(to.p); if (j < 0) return false;
+    to.p.Tasks[j] = removeTask(d, k.p, k.i);
+    return true;
+  },
+  block(d, o) { const k = findBlock(d, o.blk); if (!k) return false; k.p.Title = o.title; k.p.HeaderColor = o.color; return true; },
+  newBlock(d, o) {
+    const b = B.board(d, o.b); if (!b) return false;
+    const s = emptySlot(b, Math.min(B.visible(b), MAX_SLOTS)); if (s < 0) return false;
+    const p = B.newProject(d, s + B.boardIndex(d, b.Id) * 5); p.Title = o.title;
+    b.Projects[s] = p; return true;
+  },
+  clearBlock(d, o) {
+    const k = findBlock(d, o.blk); if (!k) return false;
+    k.b.Projects[k.s] = B.newProject(d, k.s + B.boardIndex(d, k.b.Id) * 5); return true;
+  },
+  moveBlock(d, o) {       // same as MoveBlock in the PC program
+    const k = findBlock(d, o.blk), dst = B.board(d, o.to);
+    if (!k || !dst || dst === k.b) return false;
+    let s = emptySlot(dst, B.visible(dst));
+    if (s < 0) s = emptySlot(dst, MAX_SLOTS);
+    if (s < 0) return false;
+    dst.Projects[s] = k.p;
+    k.b.Projects[k.s] = B.newProject(d, k.s + B.boardIndex(d, k.b.Id) * 5);
+    return true;
+  },
+  delDone(d) {
+    d.Boards.forEach(b => b.Projects.forEach(p => {
+      const keep = p.Tasks.filter(t => !blank(t) && !B.isDone(d, t));
+      while (keep.length < MAX_TASKS) keep.push(B.newTask(d));
+      p.Tasks = keep;
+    }));
+    return true;
+  },
+  recToggle(d, o) {
+    const r = d.Recurring.find(x => x.Id === o.id); if (!r) return false;
+    if (o.done) { if (r.LastDone !== o.day) { r.PrevLastDone = r.LastDone || null; r.LastDone = o.day; } }
+    else if (r.LastDone === o.day) { r.LastDone = r.PrevLastDone || null; delete r.PrevLastDone; }
+    if (r.PrevLastDone == null) delete r.PrevLastDone;
+    return true;
+  },
+  recSave(d, o) {
+    const fields = JSON.parse(JSON.stringify(o.rec));
+    delete fields.LastDone; delete fields.PrevLastDone;
+    if (o.isNew) {
+      const r = Object.assign({ Id: B.recNewId(d), LastDone: null }, fields, { Id: B.recNewId(d) });
+      if (o.rec.LastDone) r.LastDone = o.rec.LastDone;
+      d.Recurring.push(r); return true;
+    }
+    const r = d.Recurring.find(x => x.Id === o.id); if (!r) return false;
+    Object.assign(r, fields, { Id: r.Id }); return true;
+  },
+  recDel(d, o) { const i = d.Recurring.findIndex(x => x.Id === o.id); if (i < 0) return false; d.Recurring.splice(i, 1); return true; },
+  recToBlock(d, o) {      // same as "Move today's task to ..." in the PC program
+    const r = d.Recurring.find(x => x.Id === o.id), k = findBlock(d, o.to);
+    if (!r || !k) return false;
+    const j = B.firstBlank(k.p); if (j < 0) return false;
+    k.p.Tasks[j] = { Text: trim(r.Text), Level: r.Level };
+    if (o.forGood) d.Recurring.splice(d.Recurring.indexOf(r), 1);
+    else OPS.recToggle(d, { id: r.Id, day: o.day, done: true });
+    return true;
+  }
+};
+function applyOp(d, op) { try { return !!OPS[op.k](d, op); } catch (e) { console.error(e); return false; } }
+
+// ======================================================================= state
+const S = {
+  tokens: store.get("tokens", null),     // { access, exp, refresh, user, name }
+  file: store.get("file", null),         // { drive, id, name, path }
+  etag: null, data: null, pending: [],
+  saving: false, saveTimer: 0, online: true, needLogin: false,
+  phase: "start",                        // start | setup | signin | finding | choose | ready | error
+  error: "", choices: null,
+  view: store.get("view", "board"), boardId: store.get("boardId", null),
+  showDone: false, lastSync: 0, day: dkey(todayDate())
+};
+(function loadCache() {
+  const c = store.get("cache", null);
+  if (c && S.file && c.file === S.file.id && c.data) { S.data = c.data; S.etag = c.etag; S.pending = c.pending || []; S.lastSync = c.lastSync || 0; }
+})();
+function persist() {
+  store.set("cache", S.data ? { file: S.file && S.file.id, data: S.data, etag: S.etag, pending: S.pending, lastSync: S.lastSync } : null);
+}
+
+class NeedLogin extends Error {}
+class Offline extends Error {}
+
+// ======================================================================= Microsoft sign-in (OAuth 2.0 + PKCE, no password ever touches this page)
+const redirectUri = () => location.origin + location.pathname.replace(/index\.html$/, "");
+function b64url(bytes) { let s = ""; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function randomText(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+
+async function startLogin(chooseAccount) {
+  const verifier = randomText(48), state = randomText(16);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  store.set("pkce", { verifier, state, at: Date.now() });
+  const p = new URLSearchParams({
+    client_id: CFG.clientId, response_type: "code", redirect_uri: redirectUri(), response_mode: "query",
+    scope: SCOPES, state, code_challenge: b64url(hash), code_challenge_method: "S256"
+  });
+  const hint = S.tokens && S.tokens.user;
+  if (hint && !chooseAccount) p.set("login_hint", hint); else p.set("prompt", "select_account");
+  location.assign(AUTH + "/authorize?" + p.toString());
+}
+
+async function tokenRequest(params) {
+  let r;
+  try {
+    r = await fetch(AUTH + "/token", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(Object.assign({ client_id: CFG.clientId, scope: SCOPES }, params)).toString() });
+  } catch (e) { throw new Offline("No connection"); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new NeedLogin(j.error_description || j.error || ("Sign-in failed (" + r.status + ")")); e.code = j.error; throw e; }
+  const t = { access: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000, refresh: j.refresh_token || (S.tokens && S.tokens.refresh),
+    user: S.tokens && S.tokens.user, name: S.tokens && S.tokens.name };
+  if (j.id_token) {
+    try {
+      const c = JSON.parse(decodeURIComponent(escape(atob(j.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))));
+      t.user = c.preferred_username || c.email || t.user; t.name = c.name || t.name;
+    } catch (e) {}
+  }
+  S.tokens = t; store.set("tokens", t); S.needLogin = false;
+  return t;
+}
+
+async function handleRedirect() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has("code") && !q.has("error")) return;
+  history.replaceState(null, "", redirectUri());
+  const pk = store.get("pkce", null); store.set("pkce", null);
+  if (q.has("error")) { S.loginError = q.get("error_description") || q.get("error"); return; }
+  if (!pk || pk.state !== q.get("state")) { S.loginError = "The sign-in reply did not match. Please try again."; return; }
+  try { await tokenRequest({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: redirectUri(), code_verifier: pk.verifier }); }
+  catch (e) { S.loginError = e.message; }
+}
+
+async function getToken(force) {
+  const t = S.tokens;
+  if (!t || !t.refresh && !t.access) throw new NeedLogin("Not signed in");
+  if (!force && t.access && t.exp - 120000 > Date.now()) return t.access;
+  if (!t.refresh) throw new NeedLogin("Signed out");
+  try { return (await tokenRequest({ grant_type: "refresh_token", refresh_token: t.refresh })).access; }
+  catch (e) {
+    if (e instanceof NeedLogin) { S.tokens = Object.assign({}, t, { access: null, refresh: null }); store.set("tokens", S.tokens); }
+    throw e;
+  }
+}
+
+// ======================================================================= OneDrive (Microsoft Graph)
+async function graph(path, opts, retried) {
+  const tok = await getToken(retried);
+  let r;
+  try { r = await fetch(path.startsWith("http") ? path : GRAPH + path, Object.assign({ cache: "no-store" }, opts, { headers: Object.assign({ Authorization: "Bearer " + tok }, (opts && opts.headers) || {}) })); }
+  catch (e) { throw new Offline("No connection"); }
+  if (r.status === 401 && !retried) return graph(path, opts, true);
+  return r;
+}
+async function graphJson(path) {
+  const r = await graph(path);
+  if (!r.ok) { const e = new Error(await errText(r)); e.status = r.status; throw e; }
+  return r.json();
+}
+async function errText(r) { try { const j = await r.json(); return (j.error && (j.error.message || j.error.code)) || ("Error " + r.status); } catch (e) { return "Error " + r.status; } }
+const itemPath = () => "/drives/" + encodeURIComponent(S.file.drive) + "/items/" + encodeURIComponent(S.file.id);
+
+async function folderPath(it) {
+  const pr = it.parentReference || {};
+  if (pr.path) return decodeURIComponent(pr.path.replace(/^\/drive\/root:?/, "")) || "/";
+  try {
+    const parent = await graphJson("/drives/" + encodeURIComponent(pr.driveId) + "/items/" + encodeURIComponent(pr.id) + "?select=name,parentReference,root");
+    if (parent.root) return "/";
+    const pp = parent.parentReference && parent.parentReference.path ? decodeURIComponent(parent.parentReference.path.replace(/^\/drive\/root:?/, "")) : "";
+    return (pp || "") + "/" + parent.name;
+  } catch (e) { return ""; }
+}
+function asFile(it, path) { return { drive: (it.parentReference || {}).driveId, id: it.id, name: it.name, path: path }; }
+
+async function findBoardFile() {
+  S.phase = "finding"; render();
+  const name = CFG.fileName;
+  const res = await graphJson("/me/drive/root/search(q='" + encodeURIComponent(name.replace(/'/g, "''")) + "')?select=id,name,parentReference,file,size,lastModifiedDateTime&top=100");
+  const hits = (res.value || []).filter(x => x.file && same(x.name, name));
+  if (hits.length === 1) return useFile(asFile(hits[0], await folderPath(hits[0])));
+  const choices = [];
+  for (const h of hits.slice(0, 8)) choices.push({ f: asFile(h, await folderPath(h)), when: h.lastModifiedDateTime });
+  S.choices = choices; S.phase = "choose"; render();
+}
+async function findByFolder(folder) {
+  folder = trim(folder).replace(/^\/+|\/+$/g, "");
+  const p = "/me/drive/root:/" + (folder ? folder.split("/").map(encodeURIComponent).join("/") + "/" : "") + encodeURIComponent(CFG.fileName);
+  try { const it = await graphJson(p + "?select=id,name,parentReference,file"); return useFile(asFile(it, "/" + folder)); }
+  catch (e) { if (e.status === 404) { toast("No " + CFG.fileName + " in that folder."); return; } throw e; }
+}
+function useFile(f) {
+  S.file = f; store.set("file", f);
+  S.data = null; S.etag = null; S.pending = []; persist();
+  S.phase = "ready";
+  return download(true);
+}
+
+async function fetchLatest() {
+  const meta = await graphJson(itemPath() + "?select=id,name,eTag,@microsoft.graph.downloadUrl");
+  let text = null;
+  const url = meta["@microsoft.graph.downloadUrl"];
+  if (url) { try { const r = await fetch(url, { cache: "no-store" }); if (r.ok) text = await r.text(); } catch (e) {} }
+  if (text == null) {
+    const r = await graph(itemPath() + "/content");
+    if (!r.ok) throw new Error(await errText(r));
+    text = await r.text();
+  }
+  const data = B.normalize(JSON.parse(text.replace(/^\uFEFF/, "")));
+  return { data, etag: meta.eTag };
+}
+
+async function download(first) {
+  setStatus();
+  try {
+    const f = await fetchLatest();
+    if (S.pending.length) {           // changes made here while offline: put them on top of the newer file
+      replayOnto(f);
+      return save();
+    }
+    const changed = S.data && S.etag !== f.etag;
+    S.data = f.data; S.etag = f.etag; S.lastSync = Date.now(); persist();
+    if (changed && !first) toast("Updated with changes from your PC");
+  } catch (e) { handleError(e); }
+  render();
+}
+
+function replayOnto(f) {
+  let lost = 0;
+  for (const op of S.pending) if (!applyOp(f.data, op)) lost++;
+  S.data = f.data; S.etag = f.etag;
+  if (lost) toast(lost === 1 ? "One change could not be made: that item was changed or removed on your PC." : lost + " changes could not be made: those items were changed or removed on your PC.");
+  persist();
+}
+
+function scheduleSave(ms) { clearTimeout(S.saveTimer); S.saveTimer = setTimeout(save, ms == null ? 700 : ms); setStatus(); }
+async function save() {
+  if (S.saving || !S.pending.length || !S.file) return;
+  S.saving = true; setStatus();
+  try {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const sent = S.pending.length;
+      const body = JSON.stringify(S.data, null, 2);
+      const r = await graph(itemPath() + "/content", { method: "PUT", headers: { "Content-Type": "text/plain", "If-Match": S.etag || "*" }, body });
+      if (r.ok) {
+        const it = await r.json();
+        S.etag = it.eTag; S.pending.splice(0, sent); S.lastSync = Date.now(); S.online = true; persist();
+        if (!S.pending.length) break;
+        continue;
+      }
+      if (r.status === 412 || r.status === 409) {     // a PC saved in the meantime
+        const f = await fetchLatest();
+        replayOnto(f); render();
+        toast("Merged with changes from your PC");
+        continue;
+      }
+      if (r.status === 404) { S.file = null; store.set("file", null); S.phase = "start"; throw new Error("The board file was moved or deleted in OneDrive. Your unsaved changes are kept; choose the file again."); }
+      throw new Error(await errText(r));
+    }
+  } catch (e) { handleError(e); }
+  finally { S.saving = false; setStatus(); }
+  if (S.pending.length && S.online && !S.needLogin) scheduleSave(15000);
+  render();
+}
+
+function handleError(e) {
+  if (e instanceof NeedLogin) { S.needLogin = true; S.loginError = e.message; }
+  else if (e instanceof Offline) { S.online = false; }
+  else { console.error(e); toast(e.message || String(e)); }
+  setStatus();
+}
+
+let polling = false;
+async function checkForChanges() {
+  if (polling || S.saving || S.phase !== "ready" || !S.file || document.hidden || S.needLogin) return;
+  polling = true;
+  try {
+    if (dkey(todayDate()) !== S.day) { S.day = dkey(todayDate()); render(); }
+    if (S.pending.length) { await save(); return; }
+    const m = await graphJson(itemPath() + "?select=id,eTag");
+    S.online = true;
+    if (m.eTag !== S.etag) await download(false); else { S.lastSync = Date.now(); setStatus(); }
+  } catch (e) { handleError(e); }
+  finally { polling = false; }
+}
+
+// ======================================================================= making a change
+function act(op, opts) {
+  opts = opts || {};
+  if (!S.data) return false;
+  if (!applyOp(S.data, op)) { toast(opts.fail || "That couldn't be done - the item may have just changed. Try again."); render(); return false; }
+  S.pending.push(op); persist(); render(); scheduleSave();
+  if (opts.msg) toast(opts.msg, opts.undo ? () => act(opts.undo) : null);
+  return true;
+}
+
+// ======================================================================= drawing the screens
+const ICON = {
+  board: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg>',
+  high: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+  today: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4.5" width="18" height="16.5" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/><path d="M8.5 15l2.3 2.3 4.7-4.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4.5V11h-6.5"/></svg>'
+};
+function circle(color, done) {
+  return done
+    ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="' + color + '"/><path d="M6.8 12.4l3.4 3.4 7-7.2" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    : '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="' + color + '" stroke-width="2.2"/></svg>';
+}
+function taskRow(d, b, s, i, t) {
+  const lvl = B.level(d, t.Level), done = !!lvl.Completed, col = validColor(lvl.Color, "#fff");
+  const at = ' data-b="' + b.Id + '" data-s="' + s + '" data-i="' + i + '"';
+  return '<li class="task"><button class="chk" data-a="toggle"' + at + ' aria-label="Mark done">' + circle(col, done) + '</button>' +
+    '<button class="txt' + (done || lvl.Strikeout ? " done" : "") + '" style="color:' + col + '" data-a="task"' + at + '>' + esc(trim(t.Text)) + '</button></li>';
+}
+function blockHead(p, label, attrs, extra) {
+  const bg = validColor(p.HeaderColor, "#2D6CDF");
+  return '<button class="chead" style="background:' + bg + ';color:' + textOn(bg) + '"' + attrs + '><span>' + esc(label) + '</span>' + (extra || "") + '</button>';
+}
+
+function viewBoard(d) {
+  let b = B.board(d, S.boardId);
+  if (!b) { b = d.Boards[0]; S.boardId = b.Id; }
+  const vis = Math.min(B.visible(b), MAX_SLOTS);
+  let html = "", shown = 0;
+  for (let s = 0; s < vis; s++) {
+    const p = b.Projects[s];
+    if (B.emptyP(p)) continue;
+    shown++;
+    const at = ' data-b="' + b.Id + '" data-s="' + s + '"';
+    html += '<section class="card">' + blockHead(p, trim(p.Title) || "(no title)", ' data-a="block"' + at, '<span class="more">&#x22EF;</span>') + '<ul class="tasks">';
+    p.Tasks.forEach((t, i) => { if (!blank(t)) html += taskRow(d, b, s, i, t); });
+    html += '</ul>';
+    if (B.firstBlank(p) >= 0) html += '<button class="addrow" data-a="add"' + at + '>+ Add a task</button>';
+    html += '</section>';
+  }
+  if (!shown) html += '<div class="empty">No blocks on this tab yet.</div>';
+  if (emptySlot(b, vis) >= 0) html += '<button class="newblock" data-a="newblock" data-b="' + b.Id + '">+ New block</button>';
+  return html;
+}
+
+function viewHigh(d) {
+  const high = B.highIds(d);
+  let html = "", open = 0, done = 0;
+  d.Boards.forEach(b => b.Projects.forEach((p, s) => {
+    if (B.emptyP(p)) return;
+    const rows = [];
+    p.Tasks.forEach((t, i) => {
+      if (blank(t)) return;
+      const isDone = B.isDone(d, t);
+      if (high.has(t.Level) || (isDone && high.has(t.PrevLevel))) { rows.push(taskRow(d, b, s, i, t)); isDone ? done++ : open++; }
+    });
+    if (!rows.length) return;
+    html += '<section class="card">' + blockHead(p, trim(p.Title) || "(no title)", ' data-a="goto" data-b="' + b.Id + '"', '<small>' + esc(b.Name) + '</small>') +
+      '<ul class="tasks">' + rows.join("") + '</ul></section>';
+  }));
+  const names = B.levels(d).filter(l => high.has(l.Id)).map(l => l.Name).join(", ");
+  const head = '<div class="pagehead"><h2>High priority</h2><div>' + esc(names) + ' &middot; ' + open + ' open' + (done ? ", " + done + " done" : "") + '</div></div>';
+  return head + (html || '<div class="empty">Nothing at high priority right now.</div>');
+}
+
+function todayItems(d, today) {
+  const due = [], doneList = [];
+  d.Recurring.forEach(r => {
+    if (!trim(r.Text)) return;
+    const st = Rec.showToday(r, today); if (!st) return;
+    (Rec.doneToday(r, today) ? doneList : due).push({ r, overdue: st.overdue });
+  });
+  return { due, doneList };
+}
+function recRow(d, r, note, done, today) {
+  const lvl = B.level(d, r.Level), col = validColor(lvl.Color, "#fff");
+  return '<li class="task"><button class="chk" data-a="rdone" data-id="' + r.Id + '" data-done="' + (done ? 0 : 1) + '" aria-label="Done today">' + circle(col, done) + '</button>' +
+    '<button class="txt' + (done ? " done" : "") + '" style="color:' + col + '" data-a="today" data-id="' + r.Id + '">' + esc(trim(r.Text)) +
+    (note ? '<small>' + esc(note) + '</small>' : "") + '</button></li>';
+}
+function viewToday(d) {
+  const today = todayDate(), { due, doneList } = todayItems(d, today);
+  const groups = new Map();
+  due.forEach(e => { const g = trim(e.r.Group); const k = g.toLowerCase(); if (!groups.has(k)) groups.set(k, { name: g, items: [] }); groups.get(k).items.push(e); });
+  const keys = [...groups.keys()].sort((a, b) => a === "" ? 1 : b === "" ? -1 : cmpText(groups.get(a).name, groups.get(b).name));
+  const named = keys.some(k => k !== "");
+  let html = '<div class="pagehead"><h2>Today</h2><div>' + SHORT_DAYS[today.getDay()] + " " + MONTHS[today.getMonth()] + " " + today.getDate() +
+    ' &middot; ' + due.length + ' to do' + (doneList.length ? ", " + doneList.length + " done" : "") + '</div></div>';
+  if (!due.length) html += '<div class="empty">' + (doneList.length ? "All done for today." : "Nothing due today.") + '</div>';
+  keys.forEach(k => {
+    const g = groups.get(k);
+    g.items.sort((a, b) => cmpText(a.r.Text, b.r.Text));
+    if (named) html += '<div class="ghead">' + esc(g.name || "Other") + '</div>';
+    html += '<section class="card"><ul class="tasks">' +
+      g.items.map(e => recRow(d, e.r, e.overdue ? "overdue - was due " + Rec.shortDate(e.overdue, today) : "", false, today)).join("") + '</ul></section>';
+  });
+  if (doneList.length) {
+    html += '<button class="ghead" data-a="showdone" style="display:block">' + (S.showDone ? "&#x25BE;" : "&#x25B8;") + ' Done today (' + doneList.length + ')</button>';
+    if (S.showDone) html += '<section class="card"><ul class="tasks">' +
+      doneList.sort((a, b) => cmpText(a.r.Text, b.r.Text)).map(e => recRow(d, e.r, "", true, today)).join("") + '</ul></section>';
+  }
+  return html;
+}
+
+function viewList(d) {
+  const today = todayDate();
+  const list = d.Recurring.slice().sort((a, b) => Rec.compare(a, b, today));
+  let html = '<div class="pagehead"><h2>Repeating tasks</h2><div>' + list.length + ' in the list</div></div>' +
+    '<button class="newblock" data-a="newrec">+ New repeating task</button>';
+  if (!list.length) return html + '<div class="empty">No repeating tasks yet.</div>';
+  html += '<section class="card">';
+  list.forEach(r => {
+    const lvl = B.level(d, r.Level), due = Rec.dueText(r, today);
+    html += '<button class="row" data-a="editrec" data-id="' + r.Id + '"><div class="rmain"><div class="rt" style="color:' + validColor(lvl.Color, "#fff") + '">' +
+      esc(trim(r.Text) || "(no text)") + '</div><div class="rs">' + esc(Rec.describe(r)) + (trim(r.Group) ? " &middot; " + esc(r.Group) : "") + '</div></div>' +
+      '<div class="due ' + due.cls + '">' + esc(due.text) + '</div></button>';
+  });
+  return html + '</section>';
+}
+
+function viewCenter(inner) { return '<div class="center"><img class="logo" src="icon-180.png" alt="">' + inner + '</div>'; }
+function viewPhase() {
+  switch (S.phase) {
+    case "setup":
+      return viewCenter('<h2>Almost there</h2><p>This app still needs your Microsoft <b>Application (client) ID</b>. Put it in the file <b>config.js</b> (see the setup steps), then reopen this page.</p>');
+    case "signin":
+      return viewCenter('<h2>Project Board</h2><p>Sign in with the Microsoft account that holds your OneDrive. The app reads and saves the same <b>' + esc(CFG.fileName) + '</b> your PCs use.</p>' +
+        '<button class="bigbtn" data-a="signin">Sign in with Microsoft</button>' + (S.loginError ? '<div class="err">' + esc(S.loginError) + '</div>' : ""));
+    case "finding":
+      return viewCenter('<h2>Looking for your board&hellip;</h2><p>Searching your OneDrive for ' + esc(CFG.fileName) + '.</p>');
+    case "choose": {
+      const c = S.choices || [];
+      let h = c.length ? '<h2>Which board?</h2><p>More than one ' + esc(CFG.fileName) + ' is in your OneDrive. Pick the one in the folder with ProjectBoard.exe.</p><div class="list">' +
+        c.map((x, i) => '<button class="row" data-a="pick" data-i="' + i + '"><div class="rmain"><div class="rt">' + esc(x.f.path || "/") + '</div><div class="rs">changed ' +
+          esc(new Date(x.when).toLocaleString()) + '</div></div></button>').join("") + '</div>'
+        : '<h2>Board not found</h2><p>No ' + esc(CFG.fileName) + ' turned up in your OneDrive search. If the folder with ProjectBoard.exe was just added to OneDrive, wait a minute and search again, or type the folder (for example <b>Documents/ProjectBoard</b>).</p>';
+      h += '<label style="display:block;text-align:left;margin:18px 0 6px;color:var(--muted);font-size:13px">Folder in OneDrive</label><input id="folderIn" placeholder="Documents/ProjectBoard" autocapitalize="off" autocorrect="off">' +
+        '<button class="bigbtn" data-a="byfolder">Open from this folder</button><button class="bigbtn alt" data-a="research">Search again</button>';
+      return viewCenter(h);
+    }
+    case "error":
+      return viewCenter('<h2>Something went wrong</h2><div class="err">' + esc(S.error) + '</div><button class="bigbtn" data-a="retry">Try again</button>');
+  }
+  return viewCenter('<h2>Opening&hellip;</h2>');
+}
+
+function render() {
+  const d = S.data, ready = !!d && (S.phase === "ready" || S.phase === "start");
+  const nav = $("nav"), tabs = $("tabs"), main = $("main");
+  if (!ready) {
+    nav.className = "hidden"; tabs.className = "hidden"; tabs.innerHTML = "";
+    $("title").textContent = "Project Board";
+    main.innerHTML = viewPhase(); setStatus(); return;
+  }
+  nav.className = ""; tabs.className = S.view === "board" ? "" : "hidden";
+  if (!B.board(d, S.boardId)) S.boardId = d.Boards[0].Id;
+  if (S.view === "board") {
+    const html = d.Boards.map(b => '<button class="' + (b.Id === S.boardId ? "on" : "") + '" data-a="tab" data-b="' + b.Id + '">' + esc(b.Name) + '</button>').join("");
+    if (tabs.innerHTML !== html) tabs.innerHTML = html;
+  }
+  const today = todayDate(), td = todayItems(d, today).due.length;
+  let hi = 0; const high = B.highIds(d);
+  d.Boards.forEach(b => b.Projects.forEach(p => p.Tasks.forEach(t => { if (!blank(t) && high.has(t.Level)) hi++; })));
+  const navBtn = (v, label, badge, blue) => '<button class="' + (S.view === v ? "on" : "") + '" data-a="view" data-v="' + v + '">' + ICON[v] + label +
+    (badge ? '<span class="badge' + (blue ? " blue" : "") + '">' + badge + '</span>' : "") + '</button>';
+  nav.innerHTML = navBtn("board", "Board") + navBtn("high", "High priority", hi, true) + navBtn("today", "Today", td) + navBtn("list", "Repeating");
+  $("title").textContent = S.view === "board" ? (B.board(d, S.boardId) || {}).Name || "Project Board" : "Project Board";
+  const tip = navigator.standalone === false && !store.get("tipDone", false)
+    ? '<div class="card" style="padding:12px 14px;font-size:15px;display:flex;gap:10px;align-items:center"><span style="flex:1">Tip: tap <b>Share</b> (the square with the arrow) and then <b>Add to Home Screen</b> to get a Board icon. Open it from there and sign in once more.</span><button data-a="tipok" style="color:#7CB8FF;font-weight:700">OK</button></div>' : "";
+  main.innerHTML = tip + (S.view === "high" ? viewHigh(d) : S.view === "today" ? viewToday(d) : S.view === "list" ? viewList(d) : viewBoard(d));
+  setStatus();
+}
+
+function setStatus() {
+  const el = $("status");
+  let cls = "", txt = "";
+  if (S.needLogin && S.phase !== "signin" && S.phase !== "setup") { cls = "signin"; txt = "Sign in"; }
+  else if (!S.data || S.phase !== "ready") { txt = ""; }
+  else if (S.saving) { cls = "busy"; txt = "Saving"; }
+  else if (S.pending.length) { cls = "warn"; txt = S.online ? "Saving soon" : "Offline - not saved yet"; }
+  else if (!S.online) { cls = "warn"; txt = "Offline"; }
+  else { cls = "ok"; txt = "Saved"; }
+  el.className = cls; el.innerHTML = txt ? "<i></i>" + esc(txt) : "";
+}
+
+// ======================================================================= toast
+let toastTimer = 0;
+function toast(msg, undo) {
+  const t = $("toast");
+  t.innerHTML = '<div><span>' + esc(msg) + '</span>' + (undo ? '<button id="undoBtn">Undo</button>' : "") + '</div>';
+  t.style.display = "flex";
+  if (undo) $("undoBtn").onclick = () => { hideToast(); undo(); };
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, undo ? 7000 : 4000);
+}
+function hideToast() { $("toast").style.display = "none"; }
+
+// ======================================================================= bottom sheets
+function openSheet(html, mount) {
+  const sh = $("sheet");
+  sh.innerHTML = '<div class="grab"></div>' + html;
+  $("shade").style.display = "block"; sh.style.display = "block"; sh.scrollTop = 0;
+  if (mount) mount(sh);
+}
+function closeSheet() { $("shade").style.display = "none"; $("sheet").style.display = "none"; $("sheet").innerHTML = ""; }
+$("shade").onclick = closeSheet;
+function levelChips(d, current, attr) {
+  return '<div class="chips" id="lvls">' + B.levels(d).map(l => {
+    const c = validColor(l.Color, "#fff");
+    return '<button data-l="' + l.Id + '" class="' + (l.Id === current ? "on" : "") + '" style="color:' + c + '">' + esc(l.Name) + '</button>';
+  }).join("") + '</div>';
+}
+function wireChips(sh, onPick) {
+  sh.querySelectorAll("#lvls button").forEach(btn => btn.onclick = () => {
+    sh.querySelectorAll("#lvls button").forEach(x => x.classList.remove("on")); btn.classList.add("on"); onPick(+btn.dataset.l);
+  });
+}
+function autoGrow(ta) { const f = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 2, 260) + "px"; }; ta.addEventListener("input", f); f(); }
+function splitLines(text) {
+  return text.split(/\r?\n/).map(s => s.replace(/^\s*(?:[-*\u2022\u25CF\u25E6\u25AA\u2013\u2610\u2611\u2612\u25CB\u25EF]|\d{1,2}[.)])\s+/, "").trim()).filter(Boolean);
+}
+
+function taskSheet(bId, s, i) {
+  const d = S.data, b = B.board(d, bId), p = b && b.Projects[s], t = p && p.Tasks[i];
+  if (!t) return;
+  const ref = blockRef(b, s), base = { blk: ref, i, text: trim(t.Text) };
+  let level = t.Level;
+  openSheet('<h3>' + esc(trim(p.Title) || "(no title)") + ' <span style="color:var(--muted);font-weight:500">&middot; ' + esc(b.Name) + '</span></h3>' +
+    '<textarea id="tText" rows="2">' + esc(trim(t.Text)) + '</textarea><label>Priority</label>' + levelChips(d, level) +
+    '<button class="bigbtn" id="tSave">Save</button>' +
+    '<div class="btnrow"><button class="bigbtn alt" id="tUp">&uarr; Up</button><button class="bigbtn alt" id="tDown">&darr; Down</button><button class="bigbtn alt" id="tMove">Move to&hellip;</button></div>' +
+    '<button class="bigbtn danger" id="tDel">Delete task</button>', sh => {
+      const ta = sh.querySelector("#tText"); autoGrow(ta);
+      wireChips(sh, l => level = l);
+      sh.querySelector("#tSave").onclick = () => {
+        const txt = trim(ta.value.replace(/\s*\r?\n\s*/g, " "));
+        if (!txt) { sh.querySelector("#tDel").click(); return; }
+        closeSheet(); act(Object.assign({ k: "edit", newText: txt, level }, base));
+      };
+      sh.querySelector("#tUp").onclick = () => { closeSheet(); act(Object.assign({ k: "reorder", dir: -1 }, base), { fail: "It is already at the top." }); };
+      sh.querySelector("#tDown").onclick = () => { closeSheet(); act(Object.assign({ k: "reorder", dir: 1 }, base), { fail: "It is already at the bottom." }); };
+      sh.querySelector("#tMove").onclick = () => pickBlock("Move \u201C" + trim(t.Text) + "\u201D to", { b: bId, s }, to => {
+        act(Object.assign({ k: "move", to }, base), { msg: "Moved to " + to.t, fail: "That block is full (10 tasks)." });
+      });
+      sh.querySelector("#tDel").onclick = () => {
+        closeSheet();
+        const copy = JSON.parse(JSON.stringify(t));
+        act(Object.assign({ k: "del" }, base), { msg: "Task deleted", undo: { k: "insert", blk: ref, i, task: copy } });
+      };
+    });
+}
+
+function addSheet(bId, s) {
+  const d = S.data, b = B.board(d, bId), p = b.Projects[s];
+  let level = B.defaultLevel(d);
+  const room = () => p.Tasks.filter(blank).length;
+  openSheet('<h3>New task in ' + esc(trim(p.Title) || "(no title)") + '</h3><textarea id="tText" rows="2" placeholder="What needs doing?"></textarea>' +
+    '<div class="info" id="room" style="margin-top:6px"></div><label>Priority</label>' + levelChips(d, level) +
+    '<div class="btnrow"><button class="bigbtn" id="tAdd">Add</button><button class="bigbtn alt" id="tNext">Add + next</button></div>', sh => {
+      const ta = sh.querySelector("#tText"); autoGrow(ta); setTimeout(() => ta.focus(), 50);
+      const info = () => sh.querySelector("#room").textContent = "Room for " + room() + " more. Pasting a list adds one task per line.";
+      info();
+      wireChips(sh, l => level = l);
+      const add = keepOpen => {
+        const lines = splitLines(ta.value); if (!lines.length) { closeSheet(); return; }
+        const r = room(), ref = blockRef(B.board(S.data, bId), s);
+        act({ k: "add", blk: ref, lines, level }, { fail: "This block is full (10 tasks)." });
+        if (lines.length > r) toast((lines.length - r) + " line(s) didn't fit - a block holds 10 tasks.");
+        if (keepOpen && room() > 0) { ta.value = ""; ta.dispatchEvent(new Event("input")); info(); ta.focus(); } else closeSheet();
+      };
+      sh.querySelector("#tAdd").onclick = () => add(false);
+      sh.querySelector("#tNext").onclick = () => add(true);
+    });
+}
+
+function pickBlock(title, exclude, onPick) {
+  const d = S.data;
+  let html = '<h3>' + esc(title) + '</h3>';
+  d.Boards.forEach(b => {
+    const vis = Math.min(B.visible(b), MAX_SLOTS), rows = [];
+    for (let s = 0; s < vis; s++) {
+      const p = b.Projects[s];
+      if (B.emptyP(p) || !trim(p.Title) || (exclude && exclude.b === b.Id && exclude.s === s)) continue;
+      const n = p.Tasks.filter(t => !blank(t)).length;
+      rows.push('<button class="row" data-b="' + b.Id + '" data-s="' + s + '"' + (n >= MAX_TASKS ? " disabled" : "") + '><div class="rmain"><span class="rt" style="font-size:17px">' +
+        esc(trim(p.Title)) + '</span></div><span class="sub">' + (n >= MAX_TASKS ? "full" : n + "/10") + '</span></button>');
+    }
+    if (rows.length) html += '<label>' + esc(b.Name) + '</label><div class="list">' + rows.join("") + '</div>';
+  });
+  openSheet(html, sh => sh.querySelectorAll(".row").forEach(btn => btn.onclick = () => {
+    const b = B.board(S.data, +btn.dataset.b); closeSheet(); onPick(blockRef(b, +btn.dataset.s));
+  }));
+}
+
+function blockSheet(bId, s) {
+  const d = S.data, b = B.board(d, bId), p = b.Projects[s], ref = blockRef(b, s);
+  let color = validColor(p.HeaderColor, HEADER_PALETTE[0]);
+  const others = d.Boards.filter(x => x !== b);
+  openSheet('<h3>Block</h3><label>Title</label><input id="bTitle" value="' + esc(trim(p.Title)) + '"><label>Header color</label><div class="swatches">' +
+    HEADER_PALETTE.concat(HEADER_PALETTE.indexOf(color) < 0 ? [color] : []).map(c => '<button data-c="' + c + '" style="background:' + c + '" class="' + (same(c, color) ? "on" : "") + '"></button>').join("") +
+    '</div><button class="bigbtn" id="bSave">Save</button>' +
+    (others.length ? '<label>Move this whole block to another tab</label><div class="list">' + others.map(x => {
+      const full = emptySlot(x, MAX_SLOTS) < 0;
+      return '<button class="row" data-to="' + x.Id + '"' + (full ? " disabled" : "") + '><div class="rmain">' + esc(x.Name) + '</div><span class="sub">' + (full ? "no room" : "") + '</span></button>';
+    }).join("") + '</div>' : "") +
+    '<button class="bigbtn danger" id="bClear" style="margin-top:18px">Clear this block</button>', sh => {
+      sh.querySelectorAll(".swatches button").forEach(x => x.onclick = () => { sh.querySelectorAll(".swatches button").forEach(y => y.classList.remove("on")); x.classList.add("on"); color = x.dataset.c; });
+      sh.querySelector("#bSave").onclick = () => { closeSheet(); act({ k: "block", blk: ref, title: trim(sh.querySelector("#bTitle").value), color }); };
+      sh.querySelectorAll("[data-to]").forEach(x => x.onclick = () => {
+        const to = +x.dataset.to; closeSheet();
+        act({ k: "moveBlock", blk: ref, to }, { msg: "Moved to " + B.board(S.data, to).Name, fail: "That tab has no empty position." });
+      });
+      sh.querySelector("#bClear").onclick = () => {
+        if (!confirm("Clear \u201C" + (trim(p.Title) || "this block") + "\u201D? Its title and all its tasks are removed.")) return;
+        closeSheet(); act({ k: "clearBlock", blk: ref });
+      };
+    });
+}
+
+function newBlockSheet(bId) {
+  openSheet('<h3>New block on ' + esc(B.board(S.data, bId).Name) + '</h3><label>Title</label><input id="nbTitle" placeholder="Project name"><button class="bigbtn" id="nbAdd">Create</button>', sh => {
+    const inp = sh.querySelector("#nbTitle"); setTimeout(() => inp.focus(), 50);
+    sh.querySelector("#nbAdd").onclick = () => {
+      const t = trim(inp.value); if (!t) { inp.focus(); return; }
+      closeSheet(); act({ k: "newBlock", b: bId, title: t }, { fail: "All positions on this tab are used. Add rows or columns on the PC." });
+    };
+  });
+}
+
+function todaySheet(id) {
+  const d = S.data, r = d.Recurring.find(x => x.Id === id); if (!r) return;
+  const day = dkey(todayDate()), done = Rec.doneToday(r, todayDate());
+  openSheet('<h3>' + esc(trim(r.Text)) + '</h3><div class="info" style="margin-top:-6px">' + esc(Rec.describe(r)) + '</div>' +
+    '<button class="bigbtn" id="yDone">' + (done ? "Not done yet" : "&#x2713; Done for today") + '</button>' +
+    '<button class="bigbtn alt" id="yToday">Move today\u2019s task to a block&hellip;</button>' +
+    '<button class="bigbtn alt" id="yGood">Move to the board for good&hellip;</button>' +
+    '<button class="bigbtn alt" id="yEdit">Edit repeating task&hellip;</button>', sh => {
+      sh.querySelector("#yDone").onclick = () => { closeSheet(); recDone(id, !done); };
+      sh.querySelector("#yToday").onclick = () => pickBlock("Move today\u2019s \u201C" + trim(r.Text) + "\u201D to", null, to =>
+        act({ k: "recToBlock", id, to, day, forGood: false }, { msg: "Added to " + to.t + " and checked off for today", fail: "That block is full (10 tasks)." }));
+      sh.querySelector("#yGood").onclick = () => pickBlock("Move \u201C" + trim(r.Text) + "\u201D to the board for good", null, to => {
+        if (!confirm("Move \u201C" + trim(r.Text) + "\u201D to " + to.t + " and remove it from the repeating list?")) return;
+        act({ k: "recToBlock", id, to, day, forGood: true }, { msg: "Moved to " + to.t + " and removed from the repeating list", fail: "That block is full (10 tasks)." });
+      });
+      sh.querySelector("#yEdit").onclick = () => recSheet(id);
+    });
+}
+function recDone(id, done) {
+  const r = S.data.Recurring.find(x => x.Id === id); if (!r) return;
+  const day = dkey(todayDate());
+  act({ k: "recToggle", id, day, done }, done ? { msg: "\u201C" + trim(r.Text) + "\u201D done", undo: { k: "recToggle", id, day, done: false } } : {});
+}
+
+function recSheet(id) {
+  const d = S.data, isNew = id == null, today = todayDate();
+  const src = isNew ? { Id: 0, Text: "", Group: "", Repeat: "daily", Days: [today.getDay()], DayOfMonth: today.getDate(),
+    Nth: Math.min(4, Math.floor((today.getDate() - 1) / 7) + 1), NthWeekday: today.getDay(), Level: B.defaultLevel(d), CarryOver: true, Start: dkey(today), LastDone: null }
+    : d.Recurring.find(x => x.Id === id);
+  if (!src) return;
+  const r = JSON.parse(JSON.stringify(src));
+  if (!Array.isArray(r.Days)) r.Days = [];
+  const groups = [...new Set(d.Recurring.map(x => trim(x.Group)).filter(Boolean))].sort(cmpText);
+  const dayOpts = Array.from({ length: 31 }, (_, i) => '<option value="' + (i + 1) + '">' + Rec.ordinal(i + 1) + '</option>').join("") + '<option value="32">Last day</option>';
+  openSheet('<h3>' + (isNew ? "New repeating task" : "Repeating task") + '</h3>' +
+    '<label>Task</label><textarea id="rText" rows="1">' + esc(r.Text) + '</textarea>' +
+    '<label>Group (optional)</label><input id="rGroup" list="rGroups" value="' + esc(r.Group) + '" placeholder="e.g. Home or Work"><datalist id="rGroups">' + groups.map(g => '<option value="' + esc(g) + '">').join("") + '</datalist>' +
+    '<label>Priority</label>' + levelChips(d, r.Level) +
+    '<label>Repeats</label><select id="rRepeat">' + REPEATS.map(x => '<option value="' + x[0] + '">' + x[1] + '</option>').join("") + '</select>' +
+    '<div id="rWeekly"><label>On these days</label><div class="days">' + SHORT_DAYS.map((n, i) => '<button data-day="' + i + '">' + n.slice(0, 2) + '</button>').join("") + '</div></div>' +
+    '<div id="rMonthDay"><label>Day of the month</label><select id="rDom">' + dayOpts + '</select></div>' +
+    '<div id="rNth"><label>Which one</label><div class="inline"><select id="rNthN"><option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option><option value="5">Last</option></select>' +
+    '<select id="rNthW">' + DAY_NAMES.map((n, i) => '<option value="' + i + '">' + n + '</option>').join("") + '</select></div></div>' +
+    '<label>Starts on</label><input type="date" id="rStart" value="' + esc(r.Start || dkey(today)) + '">' +
+    '<div class="check"><input type="checkbox" id="rCarry"' + (r.CarryOver ? " checked" : "") + '><span>If missed, keep showing it until done</span></div>' +
+    '<div class="preview" id="rPrev"></div>' +
+    '<button class="bigbtn" id="rSave">' + (isNew ? "Add" : "Save") + '</button>' + (isNew ? "" : '<button class="bigbtn danger" id="rDel">Delete</button>'), sh => {
+      const q = s => sh.querySelector(s);
+      autoGrow(q("#rText"));
+      q("#rRepeat").value = r.Repeat; q("#rDom").value = String(Math.max(1, Math.min(32, r.DayOfMonth || 1)));
+      q("#rNthN").value = String(Math.max(1, Math.min(5, r.Nth || 1))); q("#rNthW").value = String(Math.max(0, Math.min(6, r.NthWeekday || 0)));
+      wireChips(sh, l => r.Level = l);
+      const read = () => {
+        r.Text = trim(q("#rText").value.replace(/\s*\r?\n\s*/g, " ")); r.Group = trim(q("#rGroup").value); r.Repeat = q("#rRepeat").value;
+        r.DayOfMonth = +q("#rDom").value; r.Nth = +q("#rNthN").value; r.NthWeekday = +q("#rNthW").value;
+        r.Start = fromKey(q("#rStart").value) ? q("#rStart").value : dkey(today); r.CarryOver = q("#rCarry").checked;
+      };
+      const show = () => {
+        read();
+        q("#rWeekly").style.display = r.Repeat === "weekly" ? "" : "none";
+        q("#rMonthDay").style.display = r.Repeat === "monthly_day" ? "" : "none";
+        q("#rNth").style.display = r.Repeat === "monthly_nth" ? "" : "none";
+        sh.querySelectorAll("[data-day]").forEach(x => x.classList.toggle("on", r.Days.indexOf(+x.dataset.day) >= 0));
+        const next = []; let at = addDays(today, -1);
+        for (let n = 0; n < 4; n++) { const x = Rec.next(r, at); if (!x) break; next.push(Rec.shortDate(x, today)); at = x; }
+        q("#rPrev").textContent = next.length ? "Coming up: " + next.join(", ") : "It doesn't come up on any day yet.";
+      };
+      sh.querySelectorAll("[data-day]").forEach(x => x.onclick = () => {
+        const v = +x.dataset.day, i = r.Days.indexOf(v);
+        if (i >= 0) r.Days.splice(i, 1); else { r.Days.push(v); r.Days.sort(); }
+        show();
+      });
+      q("#rRepeat").onchange = () => { const v = q("#rRepeat").value; q("#rCarry").checked = v === "weekly" || v.indexOf("monthly") === 0; show(); };
+      ["#rDom", "#rNthN", "#rNthW", "#rStart", "#rCarry"].forEach(s => q(s).onchange = show);
+      show();
+      q("#rSave").onclick = () => {
+        read();
+        if (!r.Text) { q("#rText").focus(); return; }
+        closeSheet();
+        act(isNew ? { k: "recSave", isNew: true, rec: r } : { k: "recSave", id: src.Id, rec: r }, { msg: isNew ? "Added to the repeating list" : "" });
+      };
+      if (!isNew) q("#rDel").onclick = () => {
+        if (!confirm("Delete \u201C" + trim(src.Text) + "\u201D from the repeating list?")) return;
+        closeSheet();
+        const copy = JSON.parse(JSON.stringify(src));
+        act({ k: "recDel", id: src.Id }, { msg: "Deleted", undo: { k: "recSave", isNew: true, rec: copy } });
+      };
+    });
+}
+
+function menuSheet() {
+  const d = S.data, nDone = d ? B.countDone(d) : 0;
+  const when = S.lastSync ? new Date(S.lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "not yet";
+  openSheet('<h3>Project Board</h3>' +
+    (S.phase === "ready" ? '<button class="bigbtn" id="mRefresh">Refresh now</button>' : "") +
+    (d ? '<button class="bigbtn alt" id="mDelDone"' + (nDone ? "" : " disabled") + '>Delete completed tasks' + (nDone ? " (" + nDone + ")" : "") + '</button>' : "") +
+    (S.tokens ? '<button class="bigbtn alt" id="mFile">Use a different board file</button><button class="bigbtn alt" id="mOut">Sign out</button>' : "") +
+    '<div class="info">' + (S.tokens && S.tokens.user ? "Signed in as " + esc(S.tokens.user) + "<br>" : "") +
+    (S.file ? "File: " + esc((S.file.path && S.file.path !== "/" ? S.file.path + "/" : "/") + S.file.name) + "<br>" : "") +
+    "Last checked: " + esc(when) + (S.pending.length ? "<br>Changes waiting to be saved: " + S.pending.length : "") +
+    "<br>Phone app " + APP_VERSION + "</div>", sh => {
+      const on = (id, f) => { const el = sh.querySelector(id); if (el) el.onclick = f; };
+      on("#mRefresh", () => { closeSheet(); S.online = true; S.pending.length ? save() : download(false); });
+      on("#mDelDone", () => {
+        if (!confirm("Delete all " + nDone + " completed tasks on every tab?")) return;
+        closeSheet(); act({ k: "delDone" }, { msg: nDone + " completed tasks deleted" });
+      });
+      on("#mFile", () => {
+        if (S.pending.length && !confirm("Some changes are not saved yet and will be dropped. Continue?")) return;
+        closeSheet(); S.file = null; store.set("file", null); S.data = null; S.pending = []; persist(); boot();
+      });
+      on("#mOut", () => {
+        if (S.pending.length && !confirm("Some changes are not saved yet and will be dropped. Sign out anyway?")) return;
+        closeSheet(); store.set("tokens", null); store.set("file", null); store.set("cache", null);
+        S.tokens = null; S.file = null; S.data = null; S.pending = []; S.phase = "signin"; S.loginError = ""; render();
+      });
+    });
+}
+
+// ======================================================================= taps
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
+  const a = el.dataset.a, b = +el.dataset.b, s = +el.dataset.s, i = +el.dataset.i, id = +el.dataset.id;
+  switch (a) {
+    case "view": S.view = el.dataset.v; store.set("view", S.view); $("main").scrollTop = 0; render(); break;
+    case "tab": S.boardId = b; store.set("boardId", b); $("main").scrollTop = 0; render(); break;
+    case "goto": S.view = "board"; S.boardId = b; store.set("view", "board"); store.set("boardId", b); $("main").scrollTop = 0; render(); break;
+    case "toggle": {
+      const bd = B.board(S.data, b), t = bd && bd.Projects[s].Tasks[i]; if (!t) return;
+      if (!B.firstDoneLevel(S.data)) { toast("No priority level is marked \u201CCompleted\u201D (set one on the PC)."); return; }
+      act({ k: "toggle", blk: blockRef(bd, s), i, text: trim(t.Text), done: !B.isDone(S.data, t) });
+      break;
+    }
+    case "task": taskSheet(b, s, i); break;
+    case "add": addSheet(b, s); break;
+    case "block": blockSheet(b, s); break;
+    case "newblock": newBlockSheet(b); break;
+    case "rdone": recDone(id, el.dataset.done === "1"); break;
+    case "today": todaySheet(id); break;
+    case "showdone": S.showDone = !S.showDone; render(); break;
+    case "newrec": recSheet(null); break;
+    case "editrec": recSheet(id); break;
+    case "signin": startLogin(!S.tokens || !S.tokens.user); break;
+    case "pick": useFile(S.choices[i].f); break;
+    case "research": findBoardFile().catch(fail); break;
+    case "byfolder": findByFolder($("folderIn").value).catch(fail); break;
+    case "retry": boot(); break;
+    case "tipok": store.set("tipDone", true); render(); break;
+  }
+});
+$("menuBtn").onclick = menuSheet;
+$("status").onclick = () => {
+  if (S.needLogin) startLogin(false);
+  else if (S.pending.length) { S.online = true; save(); }
+  else checkForChanges();
+};
+function fail(e) {
+  if (e instanceof NeedLogin) { S.phase = "signin"; S.loginError = e.message; }
+  else if (e instanceof Offline) { S.phase = "error"; S.error = "No internet connection. Connect and try again."; }
+  else { S.phase = "error"; S.error = e.message || String(e); }
+  render();
+}
+
+// ======================================================================= start up
+async function boot() {
+  S.error = "";
+  if (!CFG.clientId || /PASTE|YOUR/i.test(CFG.clientId)) { S.phase = "setup"; render(); return; }
+  if (!S.tokens || (!S.tokens.refresh && !S.tokens.access && !S.tokens.user)) { S.phase = "signin"; render(); return; }
+  const usable = S.tokens.refresh || (S.tokens.access && S.tokens.exp > Date.now() + 60000);
+  if (!usable) {
+    if (S.data && S.file) { S.phase = "ready"; S.needLogin = true; render(); autoSignIn(); }
+    else { S.phase = "signin"; render(); }
+    return;
+  }
+  try {
+    if (!S.file) { await findBoardFile(); return; }
+    S.phase = "ready"; render();
+    await download(!S.data);
+    if (S.needLogin) autoSignIn();
+  } catch (e) { fail(e); }
+}
+function autoSignIn() {
+  // Microsoft ends a phone web app's sign-in after 24 hours. When the app is opened after that,
+  // go straight to the sign-in page (usually one tap) instead of waiting for a tap here.
+  const last = store.get("autoLogin", 0);
+  if (Date.now() - last < 5 * 60000) { render(); return; }
+  store.set("autoLogin", Date.now());
+  startLogin(false);
+}
+
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkForChanges(); });
+window.addEventListener("online", () => { S.online = true; checkForChanges(); });
+setInterval(checkForChanges, 20000);
+
+(async () => {
+  if (S.data) { S.phase = "start"; render(); }
+  await handleRedirect();
+  if (S.loginError && !S.tokens) { S.phase = "signin"; render(); return; }
+  boot();
+})();
+</script>
+</body>
+</html>
