@@ -1,6 +1,6 @@
 // Lets the Project Board app open without a connection (shows the last board it saw).
 // Always tries the network first, so updates to the app files are picked up right away.
-const CACHE = "projectboard-app-v1";
+const CACHE = "projectboard-app-v3";
 const FILES = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(self.clients.claim()); });

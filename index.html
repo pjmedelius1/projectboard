@@ -155,7 +155,7 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);border-c
 
 <script>
 "use strict";
-const APP_VERSION = "1.0";
+const APP_VERSION = "1.2";
 const CFG = Object.assign({ clientId: "", fileName: "ProjectBoard.json" }, window.PB_CONFIG || {});
 const AUTH = "https://login.microsoftonline.com/common/oauth2/v2.0";
 const GRAPH = "https://graph.microsoft.com/v1.0";
@@ -194,7 +194,14 @@ const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const REPEATS = [["daily", "Every day"], ["weekdays", "Every weekday (Mon - Fri)"], ["weekends", "Every weekend day (Sat, Sun)"],
-  ["weekly", "Weekly, on chosen days"], ["monthly_day", "Monthly, on a day of the month"], ["monthly_nth", "Monthly, on a weekday (e.g. 2nd Tuesday)"]];
+  ["weekly", "Weekly, on chosen days"], ["monthly_day", "Monthly, on a day of the month"], ["monthly_nth", "Monthly, on a weekday (e.g. 2nd Tuesday)"],
+  ["quarterly", "Quarterly (every 3 months)"], ["yearly", "Yearly, on a date"]];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const QUARTERS = ["Jan, Apr, Jul, Oct", "Feb, May, Aug, Nov", "Mar, Jun, Sep, Dec"];
+function dayMatches(t, d) {
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return d.getDate() === (t.DayOfMonth >= 32 ? last : Math.min(t.DayOfMonth, last));
+}
 const Rec = {
   start(t) { return fromKey(t.Start) || todayDate(); },
   matches(t, d) {
@@ -209,6 +216,8 @@ const Rec = {
         const want = t.DayOfMonth >= 32 ? last : Math.min(t.DayOfMonth, last);
         return d.getDate() === want;
       }
+      case "quarterly": return (((d.getMonth() + 1 - (t.Month || 1)) % 3) + 3) % 3 === 0 && dayMatches(t, d);
+      case "yearly": return d.getMonth() + 1 === (t.Month || 1) && dayMatches(t, d);
       case "monthly_nth":
         if (dow !== t.NthWeekday) return false;
         if (t.Nth >= 5) return addDays(d, 7).getMonth() !== d.getMonth();
@@ -252,7 +261,8 @@ const Rec = {
     if (d.getTime() === today.getTime()) return "today";
     if (d.getTime() === addDays(today, 1).getTime()) return "tomorrow";
     if (d.getTime() === addDays(today, -1).getTime()) return "yesterday";
-    return SHORT_DAYS[d.getDay()] + " " + MONTHS[d.getMonth()] + " " + d.getDate();
+    const year = d.getFullYear() !== today.getFullYear() && Math.abs(d - today) > 60 * 864e5;
+    return SHORT_DAYS[d.getDay()] + " " + MONTHS[d.getMonth()] + " " + d.getDate() + (year ? " " + d.getFullYear() : "");
   },
   dueText(t, today) {
     const r = Rec.due(t, today);
@@ -275,6 +285,9 @@ const Rec = {
         return "Every " + ds.map(d => ds.length === 1 ? DAY_NAMES[d] : SHORT_DAYS[d]).join(", ");
       }
       case "monthly_day": return t.DayOfMonth >= 32 ? "Monthly on the last day" : "Monthly on the " + Rec.ordinal(t.DayOfMonth);
+      case "quarterly": return "Quarterly on the " + (t.DayOfMonth >= 32 ? "last day" : Rec.ordinal(t.DayOfMonth)) + " (" + QUARTERS[(((t.Month || 1) - 1) % 3 + 3) % 3] + ")";
+      case "yearly": { const m = MONTH_NAMES[Math.max(1, Math.min(12, t.Month || 1)) - 1];
+        return t.DayOfMonth >= 32 ? "Yearly on the last day of " + m : "Yearly on " + m.slice(0, 3) + " " + t.DayOfMonth; }
       case "monthly_nth": return "Monthly on the " + (t.Nth >= 5 ? "last" : Rec.ordinal(t.Nth)) + " " + DAY_NAMES[Math.max(0, Math.min(6, t.NthWeekday))];
     }
     return "";
@@ -330,7 +343,10 @@ const B = {
         while (p.Tasks.length < MAX_TASKS) p.Tasks.push(B.newTask(d));
       });
     });
-    d.Recurring.forEach(r => { if (r.Text == null) r.Text = ""; if (r.Group == null) r.Group = ""; if (!Array.isArray(r.Days)) r.Days = []; });
+    d.Recurring.forEach(r => {
+      if (r.Text == null) r.Text = ""; if (r.Group == null) r.Group = ""; if (!Array.isArray(r.Days)) r.Days = [];
+      if (!(r.Month >= 1 && r.Month <= 12)) { const st = fromKey(r.Start); r.Month = (st || todayDate()).getMonth() + 1; }
+    });
     return d;
   },
   setDone(d, t, done) {             // check off / put back, like ToggleCompleted in the PC program
@@ -1060,8 +1076,26 @@ function todaySheet(id) {
       sh.querySelector("#yEdit").onclick = () => recSheet(id);
     });
 }
+let audio = null;
+function chime() {                // same soft two-note chime as the PC program
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === "suspended") audio.resume();
+    const t0 = audio.currentTime + 0.01, out = audio.createGain();
+    out.gain.value = 0.25; out.connect(audio.destination);
+    [[1046.5, 0], [1568, 0.09]].forEach(([f, at]) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = "sine"; o.frequency.value = f; o.connect(g); g.connect(out);
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(1, t0 + at + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + at + 0.55);
+      o.start(t0 + at); o.stop(t0 + at + 0.6);
+    });
+  } catch (e) {}
+}
 function recDone(id, done) {
   const r = S.data.Recurring.find(x => x.Id === id); if (!r) return;
+  if (done && !(S.data.Display || {}).NoTodaySound) chime();
   const day = dkey(todayDate());
   act({ k: "recToggle", id, day, done }, done ? { msg: "\u201C" + trim(r.Text) + "\u201D done", undo: { k: "recToggle", id, day, done: false } } : {});
 }
@@ -1069,7 +1103,7 @@ function recDone(id, done) {
 function recSheet(id) {
   const d = S.data, isNew = id == null, today = todayDate();
   const src = isNew ? { Id: 0, Text: "", Group: "", Repeat: "daily", Days: [today.getDay()], DayOfMonth: today.getDate(),
-    Nth: Math.min(4, Math.floor((today.getDate() - 1) / 7) + 1), NthWeekday: today.getDay(), Level: B.defaultLevel(d), CarryOver: true, Start: dkey(today), LastDone: null }
+    Nth: Math.min(4, Math.floor((today.getDate() - 1) / 7) + 1), NthWeekday: today.getDay(), Level: B.defaultLevel(d), CarryOver: true, Start: dkey(today), LastDone: null, Month: today.getMonth() + 1 }
     : d.Recurring.find(x => x.Id === id);
   if (!src) return;
   const r = JSON.parse(JSON.stringify(src));
@@ -1085,6 +1119,7 @@ function recSheet(id) {
     '<div id="rMonthDay"><label>Day of the month</label><select id="rDom">' + dayOpts + '</select></div>' +
     '<div id="rNth"><label>Which one</label><div class="inline"><select id="rNthN"><option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option><option value="5">Last</option></select>' +
     '<select id="rNthW">' + DAY_NAMES.map((n, i) => '<option value="' + i + '">' + n + '</option>').join("") + '</select></div></div>' +
+    '<div id="rYear"><label id="rYearLbl">In</label><div class="inline"><select id="rMonth"></select><select id="rYDay">' + dayOpts + '</select></div></div>' +
     '<label>Starts on</label><input type="date" id="rStart" value="' + esc(r.Start || dkey(today)) + '">' +
     '<div class="check"><input type="checkbox" id="rCarry"' + (r.CarryOver ? " checked" : "") + '><span>If missed, keep showing it until done</span></div>' +
     '<div class="preview" id="rPrev"></div>' +
@@ -1098,12 +1133,28 @@ function recSheet(id) {
         r.Text = trim(q("#rText").value.replace(/\s*\r?\n\s*/g, " ")); r.Group = trim(q("#rGroup").value); r.Repeat = q("#rRepeat").value;
         r.DayOfMonth = +q("#rDom").value; r.Nth = +q("#rNthN").value; r.NthWeekday = +q("#rNthW").value;
         r.Start = fromKey(q("#rStart").value) ? q("#rStart").value : dkey(today); r.CarryOver = q("#rCarry").checked;
+        if (r.Repeat === "quarterly" || r.Repeat === "yearly") { r.Month = +q("#rMonth").value; r.DayOfMonth = +q("#rYDay").value; }
+      };
+      let monthsFor = "";
+      const fillMonths = () => {      // 12 months for yearly, the three quarter patterns for quarterly
+        const rep = q("#rRepeat").value;
+        if (rep !== "quarterly" && rep !== "yearly") return;
+        if (monthsFor !== rep) {
+          let m = Math.max(1, Math.min(12, r.Month || 1));
+          if (rep === "quarterly") m = (m - 1) % 3 + 1;
+          q("#rMonth").innerHTML = (rep === "yearly" ? MONTH_NAMES : QUARTERS).map((n, i) => '<option value="' + (i + 1) + '">' + n + '</option>').join("");
+          q("#rMonth").value = String(m); r.Month = m; monthsFor = rep;
+          q("#rYDay").value = String(Math.max(1, Math.min(32, r.DayOfMonth || 1)));
+          q("#rYearLbl").textContent = rep === "yearly" ? "Date" : "Months and day";
+        }
       };
       const show = () => {
+        fillMonths();
         read();
         q("#rWeekly").style.display = r.Repeat === "weekly" ? "" : "none";
         q("#rMonthDay").style.display = r.Repeat === "monthly_day" ? "" : "none";
         q("#rNth").style.display = r.Repeat === "monthly_nth" ? "" : "none";
+        q("#rYear").style.display = r.Repeat === "quarterly" || r.Repeat === "yearly" ? "" : "none";
         sh.querySelectorAll("[data-day]").forEach(x => x.classList.toggle("on", r.Days.indexOf(+x.dataset.day) >= 0));
         const next = []; let at = addDays(today, -1);
         for (let n = 0; n < 4; n++) { const x = Rec.next(r, at); if (!x) break; next.push(Rec.shortDate(x, today)); at = x; }
@@ -1114,8 +1165,13 @@ function recSheet(id) {
         if (i >= 0) r.Days.splice(i, 1); else { r.Days.push(v); r.Days.sort(); }
         show();
       });
-      q("#rRepeat").onchange = () => { const v = q("#rRepeat").value; q("#rCarry").checked = v === "weekly" || v.indexOf("monthly") === 0; show(); };
-      ["#rDom", "#rNthN", "#rNthW", "#rStart", "#rCarry"].forEach(s => q(s).onchange = show);
+      q("#rRepeat").onchange = () => {
+        const v = q("#rRepeat").value;
+        if (v === "quarterly" || v === "yearly") q("#rYDay").value = q("#rDom").value;   // keep the day chosen for monthly
+        if (v === "monthly_day" && (r.Repeat === "quarterly" || r.Repeat === "yearly")) q("#rDom").value = q("#rYDay").value;
+        q("#rCarry").checked = ["daily", "weekdays", "weekends"].indexOf(v) < 0; show();
+      };
+      ["#rDom", "#rNthN", "#rNthW", "#rStart", "#rCarry", "#rMonth", "#rYDay"].forEach(s => q(s).onchange = show);
       show();
       q("#rSave").onclick = () => {
         read();
